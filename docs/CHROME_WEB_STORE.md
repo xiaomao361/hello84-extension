@@ -6,7 +6,7 @@
 npm run zip:ext
 ```
 
-生成的上传包位于 `dist/hello84-extension-v0.3.0.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
+生成的上传包位于 `dist/hello84-extension-v0.3.1.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
 
 ---
 

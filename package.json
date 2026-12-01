@@ -1,6 +1,6 @@
 {
   "name": "hello84-extension",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Hello '84 — A cozy 1984 retro desktop companion Chrome Extension (MV3) with sidecar Chat, InnerLife, cross-tab Note Pad, webpage clipping, Lo-Fi ambient sound, and mini utilities.",
   "type": "module",
   "license": "MIT",

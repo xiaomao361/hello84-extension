@@ -626,8 +626,12 @@ test('dist/extension build artifacts and MV3 manifest are complete and valid', a
   assert.ok(contentJs.length > 50000)
   assert.ok(bgJs.includes('hello84:fetch'))
   assert.ok(popupJs.length > 10000)
-  assert.ok(JSON.parse(zhMsg).extName.message)
-  assert.ok(JSON.parse(enMsg).extName.message)
+  const zhLocale = JSON.parse(zhMsg)
+  const enLocale = JSON.parse(enMsg)
+  assert.ok(zhLocale.extName.message.length <= 45)
+  assert.ok(enLocale.extName.message.length <= 45)
+  assert.ok(zhLocale.extDesc.message.length <= 132)
+  assert.ok(enLocale.extDesc.message.length <= 132)
 })
 
 test('Control Panel settings app, Chat page reading, chill persona, allSites policy, contextMenus, and background badge work cleanly', async () => {
