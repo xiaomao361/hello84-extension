@@ -412,11 +412,11 @@ test('Bilingual zh/en switching updates Desktop, Apps, and Terminal cleanly', as
   const widget = mountHello84(win, bridge, '.h84-stage{}')
   widget.setExpanded(true)
   widget.openApp('notepad')
-  assert.match(widget.shadow.querySelector('[data-act="inject"]').textContent, /注入/)
-
-  widget.applyLang('en')
-  assert.equal(widget.getLang(), 'en')
   assert.match(widget.shadow.querySelector('[data-act="inject"]').textContent, /Fill Host Input/)
+
+  widget.applyLang('zh')
+  assert.equal(widget.getLang(), 'zh')
+  assert.match(widget.shadow.querySelector('[data-act="inject"]').textContent, /注入/)
 
   const noteStore = createNotePadStore(win)
   const term = createTerminalEngine({
@@ -426,9 +426,9 @@ test('Bilingual zh/en switching updates Desktop, Apps, and Terminal cleanly', as
     alarmStore: { start() {}, reset() {} },
     desktopApi: { applyLang: l => widget.applyLang(l) },
   })
-  const res = await term.execute('lang zh')
-  assert.match(res.output, /中文/)
-  assert.equal(widget.getLang(), 'zh')
+  const res = await term.execute('lang en')
+  assert.match(res.output, /English/)
+  assert.equal(widget.getLang(), 'en')
 
   widget.destroy()
 })
@@ -606,7 +606,7 @@ test('dist/extension build artifacts and MV3 manifest are complete and valid', a
   const manifestRaw = await readFile(new URL('../dist/extension/manifest.json', import.meta.url), 'utf8')
   const manifest = JSON.parse(manifestRaw)
   assert.equal(manifest.manifest_version, 3)
-  assert.equal(manifest.default_locale, 'zh_CN')
+  assert.equal(manifest.default_locale, 'en')
   assert.ok(manifest.permissions.includes('storage'))
   assert.ok(manifest.permissions.includes('activeTab'))
   assert.ok(manifest.permissions.includes('scripting'))
@@ -645,8 +645,8 @@ test('Control Panel settings app, Chat page reading, chill persona, allSites pol
   assert.ok(settingsWin)
   settingsWin.querySelector('[data-set-mode="amber"]').click()
   assert.equal(widget.getScreenMode(), 'amber')
-  settingsWin.querySelector('[data-set-lang="en"]').click()
-  assert.equal(widget.getLang(), 'en')
+  settingsWin.querySelector('[data-set-lang="zh"]').click()
+  assert.equal(widget.getLang(), 'zh')
 
   // Default InnerLife persona is chill & empty manual tick does not pollute pending shares
   assert.equal(widget.innerLife.getSnapshot().persona, 'chill')

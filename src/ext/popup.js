@@ -13,7 +13,7 @@ const INNERLIFE_KEY = 'dsh-hello84.innerlife.v1'
 const root = document.getElementById('app')
 
 let state = {
-  lang: 'zh',
+  lang: 'en',
   screenMode: 'classic',
   sound: false,
   settings: { ...DEFAULT_EXT_SETTINGS },
@@ -61,7 +61,7 @@ async function loadState() {
     chrome.storage.local.get(null),
     getActiveTab(),
   ])
-  state.lang = normalizeLang(all[LANG_KEY] || 'zh')
+  state.lang = normalizeLang(all[LANG_KEY] || 'en')
   state.screenMode = all[SCREEN_KEY] || 'classic'
   state.sound = all[SOUND_KEY] === true
   state.settings = normalizeExtSettings(all[EXT_SETTINGS_KEY])

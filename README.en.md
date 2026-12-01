@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  Keep a cozy, living 1984 retro pixel computer in the corner of <strong>ChatGPT, Claude, DeepSeek, Gemini</strong>, and any webpage.<br>
-  <strong>Shadow DOM Isolated</strong> · <strong>Manifest V3</strong> · <strong>English &amp; Chinese</strong> · <strong>OpenAI + Anthropic Protocols</strong> · <strong>Cross-Site Sync</strong>
+  Keep a cozy, living 1984 retro pixel desktop in the corner of your Chrome browser.<br>
+  <strong>Shadow DOM Isolated</strong> · <strong>Manifest V3</strong> · <strong>English &amp; Chinese</strong> · <strong>OpenAI + Anthropic Protocols</strong> · <strong>Cross-Tab Sync</strong>
 </p>
 
 ---

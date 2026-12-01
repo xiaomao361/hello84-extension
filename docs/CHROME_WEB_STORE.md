@@ -13,21 +13,21 @@ npm run zip:ext
 ## 2. Store Listing 文案（可直接复制）
 
 ### English
-- **Name:** `Hello '84 — Retro Desktop AI Companion`
+- **Name:** `Hello '84 — 1984 Retro Desktop Companion`
 - **Short Description (≤132 chars):**
-  `A cozy 1984 retro pixel computer in the corner of ChatGPT, Claude, DeepSeek, Gemini & web pages—with dual-protocol Chat & tools.`
+  `A cozy 1984 retro pixel desktop in your Chrome corner—with sidecar Chat, cross-tab Note Pad, webpage clipping, Lo-Fi rain & tools.`
 
 ### 中文
-- **名称：** `Hello '84 — 1984 复古桌面 AI 伴生助手`
+- **名称：** `Hello '84 — 1984 复古桌面 Chrome 伴生扩展`
 - **简短说明：**
-  `在 ChatGPT / Claude / DeepSeek / Gemini 及任意网页角落养一台活着的 1984 复古像素小电脑，内置双协议旁路 Chat、InnerLife、便签、软盘导出与松弛背景音。`
+  `在 Chrome 角落养一台松弛的 1984 复古像素小电脑：内置旁路 Chat、InnerLife、跨页便签、网页复古卡片剪藏、白噪音背景音与经典小工具。`
 
 ---
 
 ## 3. Privacy Practices（后台审核表单逐项对照）
 
 ### Single Purpose Description（单一用途说明）
-> Provide a retro 1984-style floating companion desktop widget on AI chat sites and user-selected webpages, offering host generation status visualization, a sidecar AI chat (OpenAI & Anthropic protocols), page clipping/export, and lightweight desktop utilities (Note Pad, Alarm/Breathing timer, PixelPaint, Minesweeper).
+> Provide a cozy 1984-style floating retro desktop companion inside Chrome, offering a sidecar Chat (OpenAI & Anthropic API protocols), InnerLife reflection notes, webpage clipping/export, cross-tab Note Pad, Lo-Fi Web Audio ambient sound, and lightweight retro utilities (Alarm/Breathe timer, Terminal, PixelPaint, Minesweeper).
 
 ### Permission Justifications（权限用途说明）
 - **`storage`**: Stores user preferences (CRT display mode, language, sound, site enablement rules), Note Pad pages, InnerLife thoughts, and optional user-supplied API configuration locally in `chrome.storage.local` so settings roam seamlessly across tabs without touching website `localStorage`.

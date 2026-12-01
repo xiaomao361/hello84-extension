@@ -1,7 +1,7 @@
 {
   "name": "hello84-extension",
   "version": "0.3.0",
-  "description": "Hello '84 — A living 1984 retro desktop AI companion Chrome Extension (MV3) for ChatGPT, Claude, DeepSeek, Gemini, and web apps.",
+  "description": "Hello '84 — A cozy 1984 retro desktop companion Chrome Extension (MV3) with sidecar Chat, InnerLife, cross-tab Note Pad, webpage clipping, Lo-Fi ambient sound, and mini utilities.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -18,12 +18,11 @@
     "chrome-extension",
     "manifest-v3",
     "retro",
-    "ai-companion",
+    "desktop-companion",
     "sidecar",
-    "chatgpt",
-    "claude",
-    "deepseek",
-    "gemini"
+    "notepad",
+    "ambient",
+    "productivity"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

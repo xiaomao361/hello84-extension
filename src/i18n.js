@@ -10,7 +10,7 @@ export function getLang(win) {
   const prefs = getPrefs(win)
   const saved = prefs.get(LANG_KEY)
   if (saved) return normalizeLang(saved)
-  return 'zh'
+  return 'en'
 }
 
 export function setLang(win, nextLang) {

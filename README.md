@@ -2,15 +2,15 @@
   <img src="./icon.png" alt="Hello '84 Icon" width="112" height="112">
 </p>
 
-<h1 align="center">Hello '84 Chrome Extension（你好 84 · 1984 复古桌面 AI 伴生助手）</h1>
+<h1 align="center">Hello '84 Chrome Extension（你好 84 · 1984 复古桌面 Chrome 伴生扩展）</h1>
 
 <p align="center">
   <a href="./README.en.md">English README</a> · 中文文档 · <a href="./PRIVACY.md">隐私政策</a> · <a href="./docs/CHROME_WEB_STORE.md">商店上架指南</a>
 </p>
 
 <p align="center">
-  在 <strong>ChatGPT / Claude / DeepSeek / Gemini</strong> 及任意网页角落养一台活着的 1984 复古像素小电脑。<br>
-  <strong>Shadow DOM 样式严格隔离</strong> · <strong>Manifest V3</strong> · <strong>中 / 英双语</strong> · <strong>OpenAI + Anthropic 双协议</strong> · <strong>跨站共享持久化</strong>
+  在 Chrome 浏览器角落养一台松弛的 1984 复古像素小电脑。<br>
+  <strong>Shadow DOM 样式严格隔离</strong> · <strong>Manifest V3</strong> · <strong>中 / 英双语</strong> · <strong>OpenAI + Anthropic 双协议</strong> · <strong>跨标签页共享持久化</strong>
 </p>
 
 ---

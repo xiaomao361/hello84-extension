@@ -60,8 +60,8 @@ function renderScreenshotSvg({
     <rect x="16" y="95" width="16" height="8" fill="#59b848"/>
   </g>
   <text x="220" y="656" font-size="16" font-weight="700" fill="${fg}" font-family="Courier">Alt + 8  Toggle Desktop</text>
-  <text x="220" y="684" font-size="14" fill="${muted}" font-family="Courier">ChatGPT · Claude · DeepSeek · Gemini</text>
-  <text x="220" y="708" font-size="14" fill="${muted}" font-family="Courier">Shadow DOM Isolated · Manifest V3</text>
+  <text x="220" y="684" font-size="14" fill="${muted}" font-family="Courier">Chrome Companion - Any Webpage</text>
+  <text x="220" y="708" font-size="14" fill="${muted}" font-family="Courier">Shadow DOM Isolated - Manifest V3</text>
 
   <!-- Right 1984 Chassis Mockup -->
   <g>
@@ -126,10 +126,10 @@ function renderPromoSvg() {
   <rect x="26" y="26" width="128" height="24" fill="#39ff7a"/>
   <text x="36" y="43" font-size="13" font-weight="700" fill="#07160b" font-family="Courier">CHROME MV3</text>
   <text x="26" y="104" font-size="38" font-weight="700" fill="#39ff7a" font-family="Courier">Hello '84</text>
-  <text x="26" y="136" font-size="14" fill="#39ff7a" font-family="Courier">Cozy 1984 Retro AI Companion</text>
-  <text x="26" y="164" font-size="12" fill="#1da84c" font-family="Courier">ChatGPT · Claude · DeepSeek · Gemini</text>
-  <text x="26" y="190" font-size="12" fill="#1da84c" font-family="Courier">OpenAI + Anthropic · Lo-Fi Ambient</text>
-  <text x="26" y="216" font-size="12" fill="#1da84c" font-family="Courier">Note Pad · Floppy · InnerLife</text>
+  <text x="26" y="136" font-size="14" fill="#39ff7a" font-family="Courier">Cozy 1984 Retro Chrome Desktop</text>
+  <text x="26" y="164" font-size="12" fill="#1da84c" font-family="Courier">Sidecar Chat - Read &amp; Clip Any Page</text>
+  <text x="26" y="190" font-size="12" fill="#1da84c" font-family="Courier">OpenAI &amp; Anthropic - Lo-Fi Ambient</text>
+  <text x="26" y="216" font-size="12" fill="#1da84c" font-family="Courier">Note Pad - Floppy - InnerLife</text>
   <g transform="translate(306, 98)">
     <rect x="3" y="3" width="104" height="106" rx="10" fill="#39ff7a" fill-opacity="0.35"/>
     <rect x="0" y="0" width="104" height="106" rx="10" fill="#eae3cf" stroke="#39ff7a" stroke-width="2.5"/>
@@ -154,7 +154,7 @@ const assets = [
       chassis2: '#cfc5ab',
       badgeTitle: 'CLASSIC 1-BIT MODE',
       headline: 'Cozy 1984 Retro Desktop',
-      subline: 'Floating Shadow DOM companion for AI chats & web pages',
+      subline: 'Floating Shadow DOM companion for your Chrome browser',
       bullets: [
         'Dual-protocol Chat (OpenAI + Anthropic)',
         'Read Page, Selection & Right-Click Menu',
@@ -165,12 +165,12 @@ const assets = [
       windowBodyLines: [
         '[Read Page] [Select] [Translate] [Cfg]',
         '--------------------------------------',
-        'READY - claude-sonnet-4-5 (Anthropic)',
+        'READY - OpenAI / Anthropic API',
         '',
         '> /tldr',
         '1. Clean MV3 architecture, zero tracking.',
         '2. Streams SSE via background worker.',
-        '3. Works on ChatGPT, Claude & DeepSeek.',
+        '3. Roams across all your Chrome tabs.',
         '',
         '[Copy] [Fill Input] [Save Note]',
       ],
@@ -192,7 +192,7 @@ const assets = [
       subline: 'Unhurried companion with zero-dependency Web Audio rain',
       bullets: [
         'Cozy Buddy (chill) + Sharp / Calm / Geek',
-        'DeepSeek, OpenAI, Anthropic & Gemini',
+        'Supports OpenAI & Anthropic APIs',
         'Pure Web Audio Rain / Tape / CRT Hum',
         'Background Tab Done Badge [OK]',
       ],
