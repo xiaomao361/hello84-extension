@@ -1,0 +1,1029 @@
+import packageInfo from '../package.json' with { type: 'json' }
+import { getPrefs } from './prefs.js'
+import { sound, ambient } from './sound.js'
+import { pixelIcon, helloBootSvg } from './icons.js'
+import { getLang, setLang, normalizeLang, t } from './i18n.js'
+import { createNotePadStore, renderNotePad } from './apps/notepad.js'
+import { renderFloppyDisk } from './apps/floppy.js'
+import { createAlarmStore, renderAlarmClock } from './apps/alarm.js'
+import { renderMiniDsh } from './apps/mini-dsh.js'
+import { renderMacPaint } from './apps/macpaint.js'
+import { renderMinesweeper } from './apps/minesweeper.js'
+import { createInnerLifeEngine } from './innerlife.js'
+import { renderInnerLifeApp } from './apps/innerlife-app.js'
+import { renderTerminal } from './apps/terminal.js'
+import { renderSettingsApp } from './apps/settings-app.js'
+
+const SCREEN_MODES = [
+  { id: 'classic', label: 'Classic 1-bit' },
+  { id: 'green', label: 'CRT Green' },
+  { id: 'amber', label: 'CRT Amber' },
+]
+
+const STATUS_META = {
+  idle: { icon: 'happyMac', label: 'IDLE', face: 'ready' },
+  thinking: { icon: 'wristwatch', label: 'THINK', face: 'think' },
+  working: { icon: 'miniDsh', label: 'WRITE', face: 'work' },
+  tool: { icon: 'floppy', label: 'DISK', face: 'tool' },
+  busy: { icon: 'wristwatch', label: 'BUSY', face: 'think' },
+  waiting: { icon: 'happyMac', label: 'APPROVE!', face: 'wait' },
+  error: { icon: 'sadMac', label: '0F0064', face: 'error' },
+}
+
+const IDLE_SCENES = ['happy', 'coffee', 'toaster', 'stars', 'clock', 'nap']
+
+const APPS = [
+  { id: 'mini-dsh', title: 'Chat', icon: 'chat', width: 372, height: 282 },
+  { id: 'innerlife', title: 'InnerLife', icon: 'innerlife', width: 368, height: 282 },
+  { id: 'settings', title: 'Control', icon: 'gear', width: 356, height: 278 },
+  { id: 'notepad', title: 'Note Pad', icon: 'notepad', width: 312, height: 242 },
+  { id: 'floppy', title: 'Floppy', icon: 'floppy', width: 360, height: 270 },
+  { id: 'alarm', title: 'Alarm', icon: 'alarm', width: 312, height: 238 },
+  { id: 'terminal', title: 'Terminal', icon: 'terminal', width: 376, height: 266 },
+  { id: 'macpaint', title: 'PixelPaint', icon: 'macpaint', width: 356, height: 260 },
+  { id: 'minesweeper', title: 'Mines', icon: 'minesweeper', width: 252, height: 276 },
+]
+
+export function mountHello84(win, bridge, cssText, options = {}) {
+  const doc = win.document
+  const prefs = getPrefs(win)
+  const fetchImpl = options.fetchImpl || bridge?.getFetchImpl?.() || null
+
+  const host = doc.createElement('div')
+  host.id = 'dsh-hello84-host'
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000;'
+  const shadow = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host
+  const styleEl = doc.createElement('style')
+  styleEl.textContent = cssText || ''
+  shadow.append(styleEl)
+
+  const stage = doc.createElement('div')
+  stage.className = 'h84-stage'
+  shadow.append(stage)
+  doc.body.append(host)
+
+  let screenMode = prefs.get('screenMode', 'classic')
+  if (!SCREEN_MODES.some(m => m.id === screenMode)) screenMode = 'classic'
+  let soundOn = prefs.get('sound', false) === true
+  let lang = getLang(win)
+  const tr = (key, ...args) => t(lang, 'desktop', key, ...args)
+  let expanded = false
+  let docked = prefs.get('docked', null)
+  let hasBooted = prefs.get('skipBoot', false) === true
+  let zCounter = 10
+  let idleSceneIndex = 0
+  let activeBubbleShare = null
+  const openWindows = new Map()
+
+  const noteStore = createNotePadStore(win)
+  const alarmStore = createAlarmStore(win, bridge, (msg, kind) => {
+    showAlertBanner(msg, kind)
+  })
+  const innerLife = createInnerLifeEngine(win, bridge, {
+    noteStore,
+    fetchImpl,
+    onProactiveShare(candidate) {
+      showThoughtBubble(candidate)
+    },
+  })
+
+  // --- Mini Standby Mac + Proactive Thought Bubble ---
+  const miniWrap = doc.createElement('div')
+  miniWrap.className = 'h84-mini-wrap'
+  const savedPos = prefs.get('miniPos')
+  if (savedPos && Number.isFinite(savedPos.x) && Number.isFinite(savedPos.y)) {
+    miniWrap.style.left = `${savedPos.x}px`
+    miniWrap.style.top = `${savedPos.y}px`
+  } else {
+    miniWrap.style.right = '22px'
+    miniWrap.style.bottom = '26px'
+  }
+
+  miniWrap.innerHTML = `
+    <div class="h84-bubble" data-bubble hidden>
+      <div class="h84-bubble-head">
+        <span class="h84-bubble-tag" data-bubble-tag>◆ InnerLife</span>
+        <button type="button" class="h84-bubble-x" data-bact="dismiss" aria-label="关闭气泡">×</button>
+      </div>
+      <div class="h84-bubble-text" data-bubble-text></div>
+      <div class="h84-bubble-acts">
+        <button type="button" class="h84-btn-sm" data-bact="fill">填入主框</button>
+        <button type="button" class="h84-btn-sm" data-bact="chat">聊聊</button>
+        <button type="button" class="h84-btn-sm" data-bact="note">存便签</button>
+      </div>
+    </div>
+    <div class="h84-mini-mac" role="button" tabindex="0" aria-label="展开 Hello '84 复古桌面（Alt+8）">
+      <div class="h84-mini-bezel">
+        <div class="h84-mini-crt" data-mini-crt>
+          <span class="h84-mini-badge" data-mini-badge hidden>0</span>
+          <span class="h84-mini-glyph" data-mini-glyph></span>
+          <span class="h84-mini-text" data-mini-text>IDLE</span>
+        </div>
+        <div class="h84-mini-chin">
+          <span class="h84-rainbow-badge" aria-hidden="true"></span>
+          <span class="h84-floppy-slot"><span class="h84-floppy-led" data-mini-led></span></span>
+        </div>
+      </div>
+      <span class="h84-dock-tab" data-dock-tab>84</span>
+    </div>
+  `
+  stage.append(miniWrap)
+
+  const ctxMenuEl = doc.createElement('div')
+  ctxMenuEl.className = 'h84-ctx-menu'
+  ctxMenuEl.hidden = true
+  stage.append(ctxMenuEl)
+
+  // --- Full 1984 Macintosh Chassis ---
+  const macWrap = doc.createElement('section')
+  macWrap.className = 'h84-mac-wrap'
+  macWrap.hidden = true
+  macWrap.setAttribute('role', 'dialog')
+  macWrap.setAttribute('aria-label', "Hello '84 Retro Computer")
+  const savedMacPos = prefs.get('macPos')
+  if (savedMacPos && Number.isFinite(savedMacPos.x) && Number.isFinite(savedMacPos.y)) {
+    macWrap.style.right = 'auto'
+    macWrap.style.bottom = 'auto'
+    macWrap.style.left = `${savedMacPos.x}px`
+    macWrap.style.top = `${savedMacPos.y}px`
+  }
+
+  macWrap.innerHTML = `
+    <div class="h84-chassis">
+      <div class="h84-chassis-top" data-mac-drag>
+        <div class="h84-vents" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <span class="h84-model-tag">System '84 · Hello '84</span>
+        <div class="h84-chassis-ctrls">
+          <button type="button" class="h84-hw-btn" data-hw="mode" title="切换屏幕模式">CRT</button>
+          <button type="button" class="h84-hw-btn" data-hw="sound" title="开关复古提示音"></button>
+          <button type="button" class="h84-hw-btn" data-hw="collapse" title="收起为迷你待机态">—</button>
+        </div>
+      </div>
+      <div class="h84-crt-frame">
+        <div class="h84-crt-screen" data-screen>
+          <header class="h84-menubar">
+            <div class="h84-menu-left">
+              <button type="button" class="h84-menu-item h84-apple-btn" data-menu="apple" aria-label="系统菜单"></button>
+              <button type="button" class="h84-menu-item" data-menu="file">File</button>
+              <button type="button" class="h84-menu-item" data-menu="view">View</button>
+              <button type="button" class="h84-menu-item" data-menu="special">Special</button>
+            </div>
+            <div class="h84-menu-right">
+              <span class="h84-host-pill" data-host-pill>IDLE</span>
+              <span class="h84-menu-clock" data-menu-clock>12:00</span>
+            </div>
+          </header>
+          <div class="h84-dropdown" data-dropdown hidden></div>
+          <div class="h84-desktop" data-desktop>
+            <div class="h84-icons-col" data-icons></div>
+            <div class="h84-windows-layer" data-windows></div>
+            <div class="h84-toast" data-toast hidden></div>
+            <div class="h84-alert-modal" data-alert hidden>
+              <div class="h84-alert-box">
+                <div class="h84-alert-icon" data-alert-icon></div>
+                <div class="h84-alert-body">
+                  <strong data-alert-title>Happy Mac</strong>
+                  <p data-alert-msg></p>
+                </div>
+                <button type="button" class="h84-btn" data-alert-ok>OK</button>
+              </div>
+            </div>
+            <div class="h84-boot-overlay" data-boot hidden>
+              <div class="h84-boot-inner">
+                <div data-boot-svg></div>
+                <div class="h84-boot-sub">Welcome to Hello '84 · Retro AI Desktop</div>
+                <button type="button" class="h84-btn" data-boot-skip>Skip</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="h84-chassis-chin">
+        <div class="h84-chin-left">
+          <span class="h84-rainbow-badge is-lg" aria-hidden="true"></span>
+          <span class="h84-chin-name">Hello '84</span>
+        </div>
+        <div class="h84-chin-right">
+          <span class="h84-mode-label" data-mode-label>Classic 1-bit</span>
+          <div class="h84-floppy-drive">
+            <span class="h84-floppy-led" data-main-led></span>
+            <span class="h84-floppy-bevel"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+  stage.append(macWrap)
+
+  const miniMacEl = miniWrap.querySelector('.h84-mini-mac')
+  const miniCrtEl = miniWrap.querySelector('[data-mini-crt]')
+  const miniGlyphEl = miniWrap.querySelector('[data-mini-glyph]')
+  const miniTextEl = miniWrap.querySelector('[data-mini-text]')
+  const miniBadgeEl = miniWrap.querySelector('[data-mini-badge]')
+  const miniLedEl = miniWrap.querySelector('[data-mini-led]')
+  const bubbleEl = miniWrap.querySelector('[data-bubble]')
+  const bubbleTagEl = miniWrap.querySelector('[data-bubble-tag]')
+  const bubbleTextEl = miniWrap.querySelector('[data-bubble-text]')
+  const mainLedEl = macWrap.querySelector('[data-main-led]')
+  const hostPillEl = macWrap.querySelector('[data-host-pill]')
+  const menuClockEl = macWrap.querySelector('[data-menu-clock]')
+  const soundHwBtn = macWrap.querySelector('[data-hw="sound"]')
+  const modeLabelEl = macWrap.querySelector('[data-mode-label]')
+  const appleMenuBtn = macWrap.querySelector('[data-menu="apple"]')
+  const dropdownEl = macWrap.querySelector('[data-dropdown]')
+  const iconsColEl = macWrap.querySelector('[data-icons]')
+  const windowsLayerEl = macWrap.querySelector('[data-windows]')
+  const toastEl = macWrap.querySelector('[data-toast]')
+  const alertEl = macWrap.querySelector('[data-alert]')
+  const alertIconEl = macWrap.querySelector('[data-alert-icon]')
+  const alertTitleEl = macWrap.querySelector('[data-alert-title]')
+  const alertMsgEl = macWrap.querySelector('[data-alert-msg]')
+  const bootEl = macWrap.querySelector('[data-boot]')
+  const bootSvgSlot = macWrap.querySelector('[data-boot-svg]')
+
+  appleMenuBtn.append(pixelIcon(doc, 'apple', 13))
+  bootSvgSlot.append(helloBootSvg(doc))
+  const bootSubEl = macWrap.querySelector('.h84-boot-sub')
+  if (bootSubEl && options.bootSubtitle) bootSubEl.textContent = options.bootSubtitle
+
+  let toastTimer = null
+  function notify(message) {
+    if (!message) return
+    toastEl.textContent = message
+    toastEl.hidden = false
+    win.clearTimeout(toastTimer)
+    toastTimer = win.setTimeout(() => { toastEl.hidden = true }, 2600)
+  }
+
+  function showAlertBanner(message, kind = 'waiting') {
+    const isError = kind === 'error'
+    alertIconEl.replaceChildren(pixelIcon(doc, isError ? 'sadMac' : 'happyMac', 30))
+    alertTitleEl.textContent = isError ? tr('alertError') : tr('alertHappy')
+    alertMsgEl.textContent = message
+    alertEl.hidden = false
+    if (!expanded) {
+      miniWrap.classList.add('is-alerting')
+    }
+  }
+
+  function positionBubble() {
+    const rect = miniWrap.getBoundingClientRect()
+    const vw = win.innerWidth || 1280
+    const vh = win.innerHeight || 800
+    const openRight = docked === 'left' || (rect.left > 0 && rect.left < 260 && vw - rect.right > 260)
+    const openBelow = rect.top > 0 && rect.top < 170 && vh - rect.bottom > 170
+    bubbleEl.dataset.bposX = openRight ? 'left' : 'right'
+    bubbleEl.dataset.bposY = openBelow ? 'below' : 'above'
+  }
+
+  function showThoughtBubble(candidate) {
+    if (!candidate) return
+    activeBubbleShare = candidate
+    bubbleTagEl.textContent = candidate.generationSource === 'model' ? '◆ InnerLife · AI' : '◆ InnerLife'
+    bubbleTextEl.textContent = candidate.text
+    positionBubble()
+    bubbleEl.hidden = false
+    sound.happy(win)
+    if (expanded) {
+      notify(`${tr('toastIlNew')}${candidate.text.slice(0, 32)}…`)
+    }
+  }
+
+  function hideThoughtBubble() {
+    activeBubbleShare = null
+    bubbleEl.hidden = true
+  }
+
+  function openSidecarWithPrompt(promptText, opts = {}) {
+    setExpanded(true)
+    openApp('mini-dsh')
+    const entry = openWindows.get('mini-dsh')
+    entry?.api?.switchToSidecar?.(promptText, opts)
+  }
+
+  bubbleEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-bact]')
+    if (!btn || !activeBubbleShare) return
+    e.stopPropagation()
+    sound.click(win)
+    const share = activeBubbleShare
+    const act = btn.dataset.bact
+    if (act === 'dismiss') {
+      innerLife.dismiss(share.id)
+      hideThoughtBubble()
+    } else if (act === 'fill') {
+      const ok = bridge.fillHostDraft(share.text, { replace: false })
+      if (ok) innerLife.markUsed(share.id)
+      hideThoughtBubble()
+      notify(ok ? tr('toastFilled') : tr('toastNoInput'))
+    } else if (act === 'note') {
+      noteStore.appendNote('InnerLife', share.text)
+      innerLife.markUsed(share.id)
+      hideThoughtBubble()
+      setExpanded(true)
+      openApp('notepad')
+    } else if (act === 'chat') {
+      innerLife.markUsed(share.id)
+      hideThoughtBubble()
+      const prompt = lang === 'en'
+        ? `Regarding your thought: "${share.text}" — how should we refine or act on this?`
+        : `关于你刚才琢磨的这点：「${share.text}」——展开说说具体怎么改？`
+      openSidecarWithPrompt(prompt, { autoSend: true })
+    }
+  })
+
+  macWrap.querySelector('[data-alert-ok]').addEventListener('click', () => {
+    sound.click(win)
+    alertEl.hidden = true
+    miniWrap.classList.remove('is-alerting')
+  })
+
+  function applyScreenMode(next, { persist = true } = {}) {
+    screenMode = SCREEN_MODES.some(m => m.id === next) ? next : 'classic'
+    if (persist) prefs.set('screenMode', screenMode)
+    stage.dataset.screenMode = screenMode
+    const meta = SCREEN_MODES.find(m => m.id === screenMode) || SCREEN_MODES[0]
+    modeLabelEl.textContent = meta.label
+  }
+
+  function applySound(next, { persist = true } = {}) {
+    soundOn = Boolean(next)
+    if (persist) prefs.set('sound', soundOn)
+    soundHwBtn.replaceChildren(pixelIcon(doc, soundOn ? 'soundOn' : 'soundOff', 12))
+    soundHwBtn.title = soundOn ? tr('soundOn') : tr('soundOff')
+  }
+
+  function applyStaticLabels() {
+    miniMacEl.setAttribute('aria-label', tr('openLabel'))
+    const closeBubbleBtn = bubbleEl.querySelector('[data-bact="dismiss"]')
+    if (closeBubbleBtn) closeBubbleBtn.setAttribute('aria-label', tr('bubbleClose'))
+    const bFill = bubbleEl.querySelector('[data-bact="fill"]')
+    const bChat = bubbleEl.querySelector('[data-bact="chat"]')
+    const bNote = bubbleEl.querySelector('[data-bact="note"]')
+    if (bFill) bFill.textContent = tr('bubbleFill')
+    if (bChat) bChat.textContent = tr('bubbleChat')
+    if (bNote) bNote.textContent = tr('bubbleNote')
+    const modeBtn = macWrap.querySelector('[data-hw="mode"]')
+    const colBtn = macWrap.querySelector('[data-hw="collapse"]')
+    if (modeBtn) modeBtn.title = tr('modeTitle')
+    if (colBtn) colBtn.title = tr('collapseTitle')
+    soundHwBtn.title = soundOn ? tr('soundOn') : tr('soundOff')
+  }
+
+  function applyLang(next, { persist = true } = {}) {
+    const normalized = normalizeLang(next)
+    lang = normalized
+    if (persist) setLang(win, normalized)
+    applyStaticLabels()
+    const openIds = [...openWindows.keys()]
+    for (const id of openIds) {
+      closeApp(id)
+      openApp(id)
+    }
+  }
+
+  function applyAmbient(mode, { persist = true } = {}) {
+    const next = ['off', 'rain', 'tape', 'crt'].includes(mode) ? mode : 'off'
+    if (persist) prefs.set('ambientMode', next)
+    if (next === 'off') ambient.stop(win)
+    else ambient.start(win, next)
+  }
+
+  function resetPosition() {
+    prefs.remove('miniPos')
+    prefs.remove('macPos')
+    applyDocked(null)
+    miniWrap.style.left = ''
+    miniWrap.style.top = ''
+    miniWrap.style.right = '22px'
+    miniWrap.style.bottom = '26px'
+    macWrap.style.left = ''
+    macWrap.style.top = ''
+    macWrap.style.right = '22px'
+    macWrap.style.bottom = '22px'
+  }
+
+  function petMac() {
+    sound.pet(win)
+    const lines = tr('petLines')
+    const pick = Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : '☕ Take it slow.'
+    if (expanded) {
+      notify(pick)
+    } else {
+      activeBubbleShare = null
+      bubbleTagEl.textContent = "◆ Hello '84 · Chill"
+      bubbleTextEl.textContent = pick
+      positionBubble()
+      bubbleEl.hidden = false
+      win.setTimeout(() => {
+        if (!activeBubbleShare) bubbleEl.hidden = true
+      }, 4200)
+    }
+  }
+
+  function applyDocked(side) {
+    docked = side
+    prefs.set('docked', side)
+    miniWrap.dataset.docked = side || ''
+  }
+
+  // --- Living Mini Mac CRT Renderer ---
+  function renderMiniScreen(snap) {
+    const status = snap.status || 'idle'
+    const meta = STATUS_META[status] || STATUS_META.idle
+    miniCrtEl.dataset.scene = status === 'idle' ? IDLE_SCENES[idleSceneIndex] : status
+
+    if (status === 'idle') {
+      const scene = IDLE_SCENES[idleSceneIndex]
+      if (scene === 'coffee') {
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'coffee', 22))
+        miniTextEl.textContent = 'COFFEE'
+      } else if (scene === 'nap') {
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'zzz', 22))
+        miniTextEl.textContent = 'ZZZ…'
+      } else if (scene === 'toaster') {
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'toaster', 22))
+        miniTextEl.textContent = 'TOAST'
+      } else if (scene === 'stars') {
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'stars', 22))
+        miniTextEl.textContent = '1984'
+      } else if (scene === 'clock') {
+        miniGlyphEl.replaceChildren()
+        const clk = doc.createElement('span')
+        clk.className = 'h84-mini-clock'
+        clk.textContent = new Date().toTimeString().slice(0, 5)
+        miniGlyphEl.append(clk)
+        miniTextEl.textContent = 'READY'
+      } else {
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'happyMac', 22))
+        miniTextEl.textContent = 'IDLE'
+      }
+    } else if (status === 'working') {
+      miniGlyphEl.replaceChildren()
+      const bars = doc.createElement('span')
+      bars.className = 'h84-code-bars'
+      bars.innerHTML = '<i></i><i></i><i></i>'
+      miniGlyphEl.append(bars)
+      miniTextEl.textContent = 'WRITE'
+    } else {
+      miniGlyphEl.replaceChildren(pixelIcon(doc, meta.icon, 22))
+      miniTextEl.textContent = meta.label
+    }
+  }
+
+  function applyHostStatus(snap) {
+    const meta = STATUS_META[snap.status] || STATUS_META.idle
+    hostPillEl.textContent = meta.label
+    renderMiniScreen(snap)
+    const diskActive = snap.status === 'tool' || snap.status === 'working'
+    miniLedEl.classList.toggle('is-lit', diskActive)
+    mainLedEl.classList.toggle('is-lit', diskActive)
+    miniWrap.dataset.status = snap.status
+    if (snap.status === 'waiting') {
+      miniWrap.classList.add('is-alerting')
+    } else if (snap.status === 'idle') {
+      miniWrap.classList.remove('is-alerting')
+    }
+  }
+
+  const unsubInnerLife = innerLife.subscribe(ilSnap => {
+    const n = ilSnap.pending.length
+    miniBadgeEl.textContent = String(n)
+    miniBadgeEl.hidden = n === 0
+  })
+
+  // Rotate idle screensaver gently every 14 seconds
+  const sceneTimer = win.setInterval(() => {
+    const snap = bridge.getSnapshot()
+    if (snap.status === 'idle') {
+      const hour = new Date().getHours()
+      const isNight = hour >= 22 || hour < 6
+      idleSceneIndex = (idleSceneIndex + 1) % IDLE_SCENES.length
+      if (isNight && IDLE_SCENES[idleSceneIndex] === 'toaster') {
+        idleSceneIndex = IDLE_SCENES.indexOf('nap')
+      }
+      renderMiniScreen(snap)
+    }
+  }, 14000)
+
+  // --- Boot Ritual ---
+  let bootTimer = null
+  function playBoot(force = false) {
+    if (hasBooted && !force) return
+    hasBooted = true
+    bootEl.hidden = false
+    sound.startup(win)
+    bootSvgSlot.replaceChildren(helloBootSvg(doc))
+    win.clearTimeout(bootTimer)
+    bootTimer = win.setTimeout(() => { bootEl.hidden = true }, 2300)
+  }
+
+  macWrap.querySelector('[data-boot-skip]').addEventListener('click', () => {
+    win.clearTimeout(bootTimer)
+    bootEl.hidden = true
+  })
+
+  // --- Window Manager ---
+  function focusWindow(winEl) {
+    zCounter += 1
+    winEl.style.zIndex = String(zCounter)
+    for (const el of windowsLayerEl.querySelectorAll('.h84-win')) {
+      el.classList.toggle('is-focused', el === winEl)
+    }
+  }
+
+  function openApp(appId) {
+    const def = APPS.find(a => a.id === appId)
+    if (!def) return
+    if (openWindows.has(appId)) {
+      const existing = openWindows.get(appId)
+      existing.el.hidden = false
+      focusWindow(existing.el)
+      return
+    }
+    sound.click(win)
+    const winEl = doc.createElement('section')
+    winEl.className = 'h84-win'
+    winEl.dataset.app = appId
+    const offset = (openWindows.size % 5) * 16
+    winEl.style.width = `${def.width}px`
+    winEl.style.height = `${def.height}px`
+    winEl.style.left = `${12 + offset}px`
+    winEl.style.top = `${12 + offset}px`
+
+    const bar = doc.createElement('header')
+    bar.className = 'h84-win-bar'
+    bar.innerHTML = `
+      <button type="button" class="h84-win-close" aria-label="关闭 ${def.title}" title="关闭"></button>
+      <span class="h84-win-title">${def.title}</span>
+    `
+
+    const body = doc.createElement('div')
+    body.className = 'h84-win-body'
+
+    let instance
+    const ctxArgs = {
+      win,
+      bridge,
+      noteStore,
+      alarmStore,
+      innerLife,
+      fetchImpl,
+      openSidecarWithPrompt,
+      desktopApi: { openApp, applyScreenMode, applySound, applyLang, applyAmbient, resetPosition },
+      getScreenMode: () => screenMode,
+      notify,
+    }
+    if (appId === 'mini-dsh' || appId === 'chat') instance = renderMiniDsh(doc, ctxArgs)
+    else if (appId === 'settings') instance = renderSettingsApp(doc, ctxArgs)
+    else if (appId === 'innerlife') instance = renderInnerLifeApp(doc, ctxArgs)
+    else if (appId === 'terminal') instance = renderTerminal(doc, ctxArgs)
+    else if (appId === 'notepad') instance = renderNotePad(doc, ctxArgs)
+    else if (appId === 'floppy') instance = renderFloppyDisk(doc, ctxArgs)
+    else if (appId === 'alarm') instance = renderAlarmClock(doc, ctxArgs)
+    else if (appId === 'macpaint') instance = renderMacPaint(doc, ctxArgs)
+    else if (appId === 'minesweeper') instance = renderMinesweeper(doc, ctxArgs)
+
+    if (instance?.element) body.append(instance.element)
+    winEl.append(bar, body)
+    windowsLayerEl.append(winEl)
+    openWindows.set(appId, { el: winEl, api: instance, destroy: instance?.destroy })
+    focusWindow(winEl)
+
+    winEl.addEventListener('pointerdown', () => focusWindow(winEl))
+    bar.querySelector('.h84-win-close').addEventListener('click', e => {
+      e.stopPropagation()
+      sound.click(win)
+      closeApp(appId)
+    })
+
+    bar.addEventListener('dblclick', e => {
+      if (e.target.closest('.h84-win-close')) return
+      sound.click(win)
+      winEl.classList.toggle('is-shaded')
+    })
+
+    bar.addEventListener('pointerdown', e => {
+      if (e.target.closest('.h84-win-close')) return
+      const startX = e.clientX
+      const startY = e.clientY
+      const origL = winEl.offsetLeft
+      const origT = winEl.offsetTop
+      const onMove = ev => {
+        const nextL = Math.max(0, Math.min(windowsLayerEl.clientWidth - 90, origL + ev.clientX - startX))
+        const nextT = Math.max(0, Math.min(windowsLayerEl.clientHeight - 36, origT + ev.clientY - startY))
+        winEl.style.left = `${nextL}px`
+        winEl.style.top = `${nextT}px`
+      }
+      const onUp = () => {
+        win.removeEventListener('pointermove', onMove)
+        win.removeEventListener('pointerup', onUp)
+      }
+      win.addEventListener('pointermove', onMove)
+      win.addEventListener('pointerup', onUp)
+    })
+  }
+
+  function closeApp(appId) {
+    const entry = openWindows.get(appId)
+    if (!entry) return
+    entry.destroy?.()
+    entry.el.remove()
+    openWindows.delete(appId)
+  }
+
+  // --- Desktop Icons ---
+  for (const app of APPS) {
+    const btn = doc.createElement('button')
+    btn.type = 'button'
+    btn.className = 'h84-desk-icon'
+    btn.dataset.openApp = app.id
+    const glyph = doc.createElement('span')
+    glyph.className = 'h84-desk-glyph'
+    glyph.append(pixelIcon(doc, app.icon, 20))
+    const label = doc.createElement('span')
+    label.className = 'h84-desk-label'
+    label.textContent = app.title
+    btn.append(glyph, label)
+    btn.addEventListener('click', () => openApp(app.id))
+    iconsColEl.append(btn)
+  }
+
+  // --- Menu Bar Dropdowns ---
+  let openMenu = null
+  const MENUS = {
+    apple: () => [
+      { label: tr('menuAbout'), run: () => showAlertBanner(`Hello '84 v${packageInfo.version} — ${lang === 'en' ? '1984 Retro Computer + InnerLife AI Companion.' : '1984 复古桌面 + InnerLife 伴生副脑。'}`, 'info') },
+      { label: tr('menuReplay'), run: () => playBoot(true) },
+      { label: prefs.get('skipBoot', false) ? tr('menuSkipBootOn') : tr('menuSkipBootOff'), run: () => {
+        const next = !prefs.get('skipBoot', false)
+        prefs.set('skipBoot', next)
+        notify(next ? tr('menuSkipSavedOn') : tr('menuSkipSavedOff'))
+      } },
+    ],
+    file: () => [
+      ...APPS.map(a => ({ label: `Open ${a.title}`, run: () => openApp(a.id) })),
+      { label: tr('menuCloseAll'), run: () => { for (const id of [...openWindows.keys()]) closeApp(id) } },
+    ],
+    view: () => [
+      ...SCREEN_MODES.map(m => ({
+        label: `${screenMode === m.id ? '✓ ' : '  '}${m.label}`,
+        run: () => { applyScreenMode(m.id); notify(`${tr('toastMode')}${m.label}`) },
+      })),
+      {
+        label: tr('menuLangSwitch'),
+        run: () => {
+          const next = lang === 'en' ? 'zh' : 'en'
+          applyLang(next)
+          notify(t(next, 'desktop', 'toastLang'))
+        },
+      },
+    ],
+    special: () => [
+      { label: tr('menuThink'), run: () => { openApp('innerlife'); innerLife.tick({ manual: true, reason: 'menu' }) } },
+      { label: soundOn ? tr('menuSoundOn') : tr('menuSoundOff'), run: () => { applySound(!soundOn); notify(soundOn ? tr('menuSoundSavedOn') : tr('menuSoundSavedOff')) } },
+      { label: tr('menuDockRight'), run: () => { setExpanded(false); applyDocked('right') } },
+      { label: tr('menuDockLeft'), run: () => { setExpanded(false); applyDocked('left') } },
+      { label: tr('menuResetPos'), run: () => {
+        prefs.remove('miniPos')
+        prefs.remove('macPos')
+        applyDocked(null)
+        miniWrap.style.left = ''
+        miniWrap.style.top = ''
+        miniWrap.style.right = '22px'
+        miniWrap.style.bottom = '26px'
+        macWrap.style.left = ''
+        macWrap.style.top = ''
+        macWrap.style.right = '22px'
+        macWrap.style.bottom = '22px'
+      } },
+    ],
+  }
+
+  function closeDropdown() {
+    openMenu = null
+    dropdownEl.hidden = true
+  }
+
+  macWrap.querySelector('.h84-menubar').addEventListener('click', e => {
+    const item = e.target.closest('[data-menu]')
+    if (!item) return
+    sound.click(win)
+    const name = item.dataset.menu
+    if (openMenu === name) { closeDropdown(); return }
+    openMenu = name
+    dropdownEl.replaceChildren()
+    for (const opt of MENUS[name]()) {
+      const b = doc.createElement('button')
+      b.type = 'button'
+      b.className = 'h84-drop-item'
+      b.textContent = opt.label
+      b.addEventListener('click', () => { closeDropdown(); opt.run() })
+      dropdownEl.append(b)
+    }
+    dropdownEl.style.left = `${item.offsetLeft}px`
+    dropdownEl.hidden = false
+  })
+
+  macWrap.querySelector('[data-desktop]').addEventListener('pointerdown', closeDropdown)
+
+  // --- Hardware Buttons ---
+  macWrap.querySelector('.h84-chassis-ctrls').addEventListener('click', e => {
+    const btn = e.target.closest('[data-hw]')
+    if (!btn) return
+    sound.click(win)
+    const hw = btn.dataset.hw
+    if (hw === 'collapse') setExpanded(false)
+    else if (hw === 'sound') applySound(!soundOn)
+    else if (hw === 'mode') {
+      const idx = SCREEN_MODES.findIndex(m => m.id === screenMode)
+      const next = SCREEN_MODES[(idx + 1) % SCREEN_MODES.length]
+      applyScreenMode(next.id)
+      notify(`屏幕模式：${next.label}`)
+    }
+  })
+
+  // --- Dragging Full Mac Chassis ---
+  const macDragHandle = macWrap.querySelector('[data-mac-drag]')
+  macDragHandle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return
+    const rect = macWrap.getBoundingClientRect()
+    const startX = e.clientX
+    const startY = e.clientY
+    macWrap.style.right = 'auto'
+    macWrap.style.bottom = 'auto'
+    macWrap.style.left = `${rect.left}px`
+    macWrap.style.top = `${rect.top}px`
+    const onMove = ev => {
+      const x = Math.max(8, Math.min(win.innerWidth - rect.width - 8, rect.left + ev.clientX - startX))
+      const y = Math.max(8, Math.min(win.innerHeight - 60, rect.top + ev.clientY - startY))
+      macWrap.style.left = `${x}px`
+      macWrap.style.top = `${y}px`
+    }
+    const onUp = () => {
+      win.removeEventListener('pointermove', onMove)
+      win.removeEventListener('pointerup', onUp)
+      const cur = macWrap.getBoundingClientRect()
+      prefs.set('macPos', { x: Math.round(cur.left), y: Math.round(cur.top) })
+    }
+    win.addEventListener('pointermove', onMove)
+    win.addEventListener('pointerup', onUp)
+  })
+
+  // --- Viewport Clamp on Resize ---
+  function clampToViewport() {
+    const vw = win.innerWidth || 1280
+    const vh = win.innerHeight || 800
+    if (!docked && miniWrap.style.left && miniWrap.style.top) {
+      const curL = parseFloat(miniWrap.style.left)
+      const curT = parseFloat(miniWrap.style.top)
+      if (Number.isFinite(curL) && Number.isFinite(curT)) {
+        const w = miniWrap.offsetWidth || 82
+        const h = miniWrap.offsetHeight || 88
+        const nextL = Math.max(0, Math.min(Math.max(0, vw - w), curL))
+        const nextT = Math.max(0, Math.min(Math.max(0, vh - h), curT))
+        miniWrap.style.left = `${nextL}px`
+        miniWrap.style.top = `${nextT}px`
+      }
+    }
+    if (macWrap.style.left && macWrap.style.top) {
+      const curL = parseFloat(macWrap.style.left)
+      const curT = parseFloat(macWrap.style.top)
+      if (Number.isFinite(curL) && Number.isFinite(curT)) {
+        const w = macWrap.offsetWidth || 552
+        const nextL = Math.max(8, Math.min(Math.max(8, vw - w - 8), curL))
+        const nextT = Math.max(8, Math.min(Math.max(8, vh - 60), curT))
+        macWrap.style.left = `${nextL}px`
+        macWrap.style.top = `${nextT}px`
+      }
+    }
+    if (!bubbleEl.hidden) positionBubble()
+  }
+  win.addEventListener('resize', clampToViewport)
+
+  // --- Mini Mac Context Menu ---
+  function closeCtxMenu() {
+    ctxMenuEl.hidden = true
+  }
+
+  function openMiniContextMenu(clientX, clientY) {
+    const ilSnap = innerLife.getSnapshot()
+    const nextMode = SCREEN_MODES[(SCREEN_MODES.findIndex(m => m.id === screenMode) + 1) % SCREEN_MODES.length]
+    const items = [
+      { label: tr('ctxExpand'), run: () => setExpanded(true) },
+      { label: tr('ctxPet'), run: () => petMac() },
+      { label: tr('ctxSettings'), run: () => { setExpanded(true); openApp('settings') } },
+      { label: `${tr('ctxModePrefix')}${nextMode.label}`, run: () => applyScreenMode(nextMode.id) },
+      { label: soundOn ? tr('menuSoundOn') : tr('menuSoundOff'), run: () => applySound(!soundOn) },
+      { label: tr('ctxThink'), run: () => innerLife.tick({ manual: true, reason: 'ctxmenu' }) },
+      { label: ilSnap.dnd ? tr('ctxDndOn') : tr('ctxDndOff'), run: () => innerLife.setConfig({ dnd: !ilSnap.dnd }) },
+      { label: docked === 'right' ? tr('ctxUndock') : tr('ctxDockRight'), run: () => applyDocked(docked === 'right' ? null : 'right') },
+      { label: tr('ctxLangSwitch'), run: () => applyLang(lang === 'en' ? 'zh' : 'en') },
+      { label: tr('ctxResetPos'), run: () => {
+        prefs.remove('miniPos')
+        applyDocked(null)
+        miniWrap.style.left = ''
+        miniWrap.style.top = ''
+        miniWrap.style.right = '22px'
+        miniWrap.style.bottom = '26px'
+      } },
+    ]
+    ctxMenuEl.replaceChildren()
+    for (const opt of items) {
+      const b = doc.createElement('button')
+      b.type = 'button'
+      b.className = 'h84-drop-item'
+      b.textContent = opt.label
+      b.addEventListener('click', () => {
+        sound.click(win)
+        closeCtxMenu()
+        opt.run()
+      })
+      ctxMenuEl.append(b)
+    }
+    const vw = win.innerWidth || 1280
+    const vh = win.innerHeight || 800
+    const menuW = 176
+    const menuH = items.length * 26 + 8
+    const left = Math.max(8, Math.min(vw - menuW - 8, clientX))
+    const top = Math.max(8, Math.min(vh - menuH - 8, clientY))
+    ctxMenuEl.style.left = `${left}px`
+    ctxMenuEl.style.top = `${top}px`
+    ctxMenuEl.hidden = false
+  }
+
+  miniMacEl.addEventListener('contextmenu', e => {
+    e.preventDefault()
+    e.stopPropagation()
+    sound.click(win)
+    openMiniContextMenu(e.clientX, e.clientY)
+  })
+
+  const onGlobalPointerDown = e => {
+    if (!ctxMenuEl.hidden && !e.composedPath?.().includes(ctxMenuEl)) {
+      closeCtxMenu()
+    }
+  }
+  doc.addEventListener('pointerdown', onGlobalPointerDown)
+
+  // --- Global Keyboard Shortcuts (Alt+8 / Cmd|Ctrl+Shift+8, Esc) ---
+  const onGlobalKeyDown = e => {
+    const isToggle =
+      (e.altKey && !e.ctrlKey && !e.metaKey && e.key === '8') ||
+      ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === '8' || e.key === '*'))
+    if (isToggle) {
+      e.preventDefault()
+      sound.click(win)
+      closeCtxMenu()
+      setExpanded(!expanded)
+      return
+    }
+    if (e.key === 'Escape') {
+      if (!ctxMenuEl.hidden) {
+        closeCtxMenu()
+        return
+      }
+      if (!expanded) return
+      if (!dropdownEl.hidden) {
+        closeDropdown()
+        return
+      }
+      if (!alertEl.hidden) {
+        alertEl.hidden = true
+        return
+      }
+      const focusedWin = windowsLayerEl.querySelector('.h84-win.is-focused')
+      if (focusedWin?.dataset?.app) {
+        closeApp(focusedWin.dataset.app)
+        const remaining = [...windowsLayerEl.querySelectorAll('.h84-win')]
+        if (remaining.length) focusWindow(remaining.at(-1))
+        return
+      }
+      setExpanded(false)
+    }
+  }
+  win.addEventListener('keydown', onGlobalKeyDown)
+
+  // --- Dragging Mini Mac + Edge Docking ---
+  let miniDragged = false
+  miniMacEl.addEventListener('pointerdown', e => {
+    miniDragged = false
+    const startX = e.clientX
+    const startY = e.clientY
+    const rect = miniWrap.getBoundingClientRect()
+    const onMove = ev => {
+      if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 5) return
+      miniDragged = true
+      applyDocked(null)
+      miniWrap.style.right = 'auto'
+      miniWrap.style.bottom = 'auto'
+      const x = Math.max(0, Math.min(win.innerWidth - rect.width, rect.left + ev.clientX - startX))
+      const y = Math.max(0, Math.min(win.innerHeight - rect.height, rect.top + ev.clientY - startY))
+      miniWrap.style.left = `${x}px`
+      miniWrap.style.top = `${y}px`
+    }
+    const onUp = () => {
+      win.removeEventListener('pointermove', onMove)
+      win.removeEventListener('pointerup', onUp)
+      if (!miniDragged) return
+      const cur = miniWrap.getBoundingClientRect()
+      if (cur.left <= 14) {
+        applyDocked('left')
+      } else if (win.innerWidth - cur.right <= 14) {
+        applyDocked('right')
+      } else {
+        prefs.set('miniPos', { x: Math.round(cur.left), y: Math.round(cur.top) })
+      }
+    }
+    win.addEventListener('pointermove', onMove)
+    win.addEventListener('pointerup', onUp)
+  })
+
+  function setExpanded(next) {
+    expanded = Boolean(next)
+    macWrap.hidden = !expanded
+    miniWrap.hidden = expanded
+    closeCtxMenu()
+    if (expanded) {
+      miniWrap.classList.remove('is-alerting')
+      clampToViewport()
+      playBoot(false)
+      if (!openWindows.size) openApp('mini-dsh')
+    }
+  }
+
+  miniMacEl.addEventListener('click', () => {
+    if (miniDragged) return
+    sound.click(win)
+    setExpanded(true)
+  })
+  miniMacEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      setExpanded(true)
+    }
+  })
+
+  // --- Clock ---
+  function tickClock() {
+    menuClockEl.textContent = new Date().toTimeString().slice(0, 5)
+    if (bridge.getSnapshot().status === 'idle' && IDLE_SCENES[idleSceneIndex] === 'clock') {
+      renderMiniScreen(bridge.getSnapshot())
+    }
+  }
+  tickClock()
+  const clockTimer = win.setInterval(tickClock, 15000)
+
+  // --- Init ---
+  applyScreenMode(screenMode, { persist: false })
+  applySound(soundOn, { persist: false })
+  applyStaticLabels()
+  applyDocked(docked)
+  clampToViewport()
+  applyHostStatus(bridge.getSnapshot())
+  const unsubBridge = bridge.subscribe(applyHostStatus)
+  const unsubPrefs = prefs.subscribe((key, val) => {
+    if (key === 'screenMode' && val && val !== screenMode) {
+      applyScreenMode(val, { persist: false })
+    } else if (key === 'sound' && typeof val === 'boolean' && val !== soundOn) {
+      applySound(val, { persist: false })
+    } else if (key === 'lang' && val && normalizeLang(val) !== lang) {
+      applyLang(val, { persist: false })
+    }
+  })
+
+  return {
+    host,
+    shadow,
+    innerLife,
+    setExpanded,
+    openApp,
+    closeApp,
+    openChatWithPrompt: openSidecarWithPrompt,
+    noteStore,
+    applyScreenMode,
+    applyLang,
+    applyAmbient,
+    getScreenMode: () => screenMode,
+    getLang: () => lang,
+    clampToViewport,
+    destroy() {
+      ambient.stop(win)
+      win.clearInterval(clockTimer)
+      win.clearInterval(sceneTimer)
+      win.clearTimeout(toastTimer)
+      win.clearTimeout(bootTimer)
+      win.removeEventListener('resize', clampToViewport)
+      win.removeEventListener('keydown', onGlobalKeyDown)
+      doc.removeEventListener('pointerdown', onGlobalPointerDown)
+      unsubBridge()
+      unsubInnerLife()
+      unsubPrefs()
+      innerLife.destroy()
+      alarmStore.destroy()
+      noteStore.destroy?.()
+      for (const id of [...openWindows.keys()]) closeApp(id)
+      host.remove()
+    },
+  }
+}

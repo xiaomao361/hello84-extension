@@ -1,0 +1,41 @@
+{
+  "name": "hello84-extension",
+  "version": "0.3.0",
+  "description": "Hello '84 — A living 1984 retro desktop AI companion Chrome Extension (MV3) for ChatGPT, Claude, DeepSeek, Gemini, and web apps.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiaomao361/hello84-extension.git"
+  },
+  "homepage": "https://github.com/xiaomao361/hello84-extension#readme",
+  "bugs": {
+    "url": "https://github.com/xiaomao361/hello84-extension/issues"
+  },
+  "main": "./index.js",
+  "icon": "icon.png",
+  "keywords": [
+    "chrome-extension",
+    "manifest-v3",
+    "retro",
+    "ai-companion",
+    "sidecar",
+    "chatgpt",
+    "claude",
+    "deepseek",
+    "gemini"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:ext": "node scripts/build-ext.mjs",
+    "zip:ext": "node scripts/zip-ext.mjs",
+    "assets:store": "node scripts/generate-store-assets.mjs",
+    "test": "npm run build && npm run build:ext && node --test",
+    "prepare": "npm run build:ext",
+    "preview": "node scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "jsdom": "26.1.0"
+  }
+}
