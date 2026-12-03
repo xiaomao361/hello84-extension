@@ -16,7 +16,7 @@ const HISTORY_KEY = 'terminal.history.v1'
 const ALIAS_KEY = 'terminal.aliases.v1'
 const MAX_TERM_HISTORY = 80
 const HOME_DIR = '/home/mac'
-const APP_NAMES = ['mini-dsh', 'innerlife', 'settings', 'terminal', 'notepad', 'floppy', 'alarm', 'macpaint', 'minesweeper']
+const APP_NAMES = ['mini-dsh', 'innerlife', 'macweb', 'settings', 'terminal', 'notepad', 'floppy', 'alarm', 'macpaint', 'minesweeper']
 
 export const COMMANDS = [
   'help', 'clear', 'pwd', 'cd', 'ls', 'cat', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'tree', 'find',
@@ -793,8 +793,13 @@ export function createTerminalEngine({ win, bridge, noteStore, alarmStore, inner
 
     // --- Host & Hello '84 App Integrations ---
     if (cmd === 'open') {
+      if (/^(https?:\/\/|mac:\/\/)/i.test(arg)) {
+        desktopApi?.openApp?.('macweb')
+        return { output: `已通过 MacWeb 打开: ${arg}`, exitCode: 0 }
+      }
       const alias = {
         minidsh: 'mini-dsh', dsh: 'mini-dsh', chat: 'mini-dsh',
+        web: 'macweb', browser: 'macweb', www: 'macweb',
         settings: 'settings', config: 'settings', control: 'settings',
         il: 'innerlife',
         note: 'notepad', notes: 'notepad',

@@ -13,6 +13,7 @@ import { createInnerLifeEngine } from './innerlife.js'
 import { renderInnerLifeApp } from './apps/innerlife-app.js'
 import { renderTerminal } from './apps/terminal.js'
 import { renderSettingsApp } from './apps/settings-app.js'
+import { renderMacWebApp } from './apps/macweb.js'
 
 const SCREEN_MODES = [
   { id: 'classic', label: 'Classic 1-bit' },
@@ -35,6 +36,7 @@ const IDLE_SCENES = ['happy', 'coffee', 'toaster', 'stars', 'clock', 'nap']
 const APPS = [
   { id: 'mini-dsh', title: 'Chat', icon: 'chat', width: 372, height: 282 },
   { id: 'innerlife', title: 'InnerLife', icon: 'innerlife', width: 368, height: 282 },
+  { id: 'macweb', title: 'MacWeb', icon: 'browser', width: 392, height: 296 },
   { id: 'settings', title: 'Control', icon: 'gear', width: 356, height: 278 },
   { id: 'notepad', title: 'Note Pad', icon: 'notepad', width: 312, height: 242 },
   { id: 'floppy', title: 'Floppy', icon: 'floppy', width: 360, height: 270 },
@@ -575,6 +577,7 @@ export function mountHello84(win, bridge, cssText, options = {}) {
       notify,
     }
     if (appId === 'mini-dsh' || appId === 'chat') instance = renderMiniDsh(doc, ctxArgs)
+    else if (appId === 'macweb') instance = renderMacWebApp(doc, ctxArgs)
     else if (appId === 'settings') instance = renderSettingsApp(doc, ctxArgs)
     else if (appId === 'innerlife') instance = renderInnerLifeApp(doc, ctxArgs)
     else if (appId === 'terminal') instance = renderTerminal(doc, ctxArgs)

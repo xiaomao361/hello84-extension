@@ -569,3 +569,39 @@ test('Terminal 2.0 supports VFS, virtual mounts (/notes, /page), pipes, redirect
     alarmStore.destroy()
   }
 })
+
+test('MacWeb retro browser normalizes URLs, extracts safe readable HTML, and clips to Note Pad', async () => {
+  const { normalizeBrowserUrl, extractReadablePage, renderMacWebApp } = await import('../src/apps/macweb.js')
+  assert.equal(normalizeBrowserUrl(''), 'mac://home')
+  assert.equal(normalizeBrowserUrl('example.com/docs'), 'https://example.com/docs')
+  assert.equal(normalizeBrowserUrl('localhost:3000'), 'http://localhost:3000')
+  assert.match(normalizeBrowserUrl('macintosh 1984'), /duckduckgo\.com/)
+
+  const win = makeDom()
+  const sampleHtml = `
+    <html><head><title>Retro News</title><script>alert(1)</script></head>
+    <body><article><h1>Hello 1984</h1><p>Read <a href="/story/1">Story One</a> and <a href="javascript:evil()">bad</a>.</p></article></body></html>
+  `
+  const page = extractReadablePage(sampleHtml, 'https://retro.example.com/', win)
+  assert.equal(page.title, 'Retro News')
+  assert.equal(page.blocks.some(b => b.text.includes('Hello 1984')), true)
+  assert.equal(page.topLinks.length, 1)
+  assert.equal(page.topLinks[0].href, 'https://retro.example.com/story/1')
+  assert.doesNotMatch(page.plainText, /alert\(1\)/)
+
+  const noteStore = createNotePadStore(win)
+  const web = renderMacWebApp(win.document, {
+    win,
+    noteStore,
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/html' }),
+      async text() { return sampleHtml },
+    }),
+  })
+  await web.navigate('https://retro.example.com/')
+  web.element.querySelector('[data-act="clip"]').click()
+  assert.ok(noteStore.getSnapshot().pages.some(p => p.includes('Retro News')))
+  web.destroy()
+})

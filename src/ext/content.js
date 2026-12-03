@@ -14,6 +14,12 @@ async function bootstrap() {
     return globalThis.__HELLO84_EXT_CTRL__
   }
 
+  const instanceId = `h84_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+  // Signal any orphaned instances from previous extension reloads in other isolated worlds to tear down cleanly
+  try {
+    window.dispatchEvent(new CustomEvent('hello84:teardown', { detail: instanceId }))
+  } catch {}
+
   let storageBridge = null
   let observer = null
   let widget = null
@@ -21,8 +27,17 @@ async function bootstrap() {
   let adapter = null
   let unsubBadge = null
   let mounted = false
+  let tornDown = false
   let mountingPromise = null
   let currentSettings = null
+
+  function isContextAlive() {
+    try {
+      return Boolean(chrome?.runtime?.id)
+    } catch {
+      return false
+    }
+  }
 
   async function readSettings() {
     try {
@@ -108,13 +123,41 @@ async function bootstrap() {
     mounted = false
   }
 
-  document.addEventListener('visibilitychange', () => {
+  function teardown() {
+    if (tornDown) return
+    tornDown = true
+    unmount()
+    storageBridge?.destroy?.()
+    storageBridge = null
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    window.removeEventListener('hello84:teardown', onTeardownEvent)
+    if (globalThis.__HELLO84_EXT_CTRL__ === ctrl) {
+      delete globalThis.__HELLO84_EXT_CTRL__
+    }
+  }
+
+  function onTeardownEvent(e) {
+    if (e?.detail && e.detail !== instanceId) {
+      teardown()
+    }
+  }
+  window.addEventListener('hello84:teardown', onTeardownEvent)
+
+  function onVisibilityChange() {
+    if (tornDown) return
+    if (!isContextAlive()) {
+      teardown()
+      return
+    }
     if (!document.hidden) {
       try {
         Promise.resolve(chrome.runtime.sendMessage({ type: 'hello84:task-clear' })).catch(() => {})
-      } catch {}
+      } catch {
+        teardown()
+      }
     }
-  })
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange)
 
   function getStatusPayload() {
     const activeAdapter = adapter || resolveAdapter(window.location)
