@@ -6,7 +6,7 @@
 npm run zip:ext
 ```
 
-生成的上传包位于 `dist/hello84-extension-v0.3.3.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
+生成的上传包位于 `dist/hello84-extension-v0.4.0.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
 
 ---
 
@@ -27,7 +27,7 @@ npm run zip:ext
 ## 3. Privacy Practices（后台审核表单逐项对照）
 
 ### Single Purpose Description（单一用途说明）
-> Provide a cozy 1984-style floating retro desktop companion inside Chrome, offering a sidecar Chat (OpenAI & Anthropic API protocols), InnerLife reflection notes, webpage clipping/export, cross-tab Note Pad, Lo-Fi Web Audio ambient sound, and lightweight retro utilities (Alarm/Breathe timer, Terminal, PixelPaint, Minesweeper).
+> Provide a cozy 1984-style floating retro desktop companion inside Chrome, offering a sidecar Chat (OpenAI & Anthropic API protocols), local-first InnerLife reflection notes (opt-in background AI), MacWeb 1-bit retro reader browser, cross-tab Note Pad & Scrapbook clips, webpage clipping/export, Lo-Fi Web Audio ambient sound, and lightweight retro utilities (Terminal 2.0 shell with virtual mounts, Alarm/Breathe timer, Calculator with Dec/Hex/Bin modes, PixelPaint, Minesweeper).
 
 ### Permission Justifications（权限用途说明）
 - **`storage`**: Stores user preferences (CRT display mode, language, sound, site enablement rules), Note Pad pages, InnerLife thoughts, and optional user-supplied API configuration locally in `chrome.storage.local` so settings roam seamlessly across tabs without touching website `localStorage`.

@@ -605,3 +605,55 @@ test('MacWeb retro browser normalizes URLs, extracts safe readable HTML, and cli
   assert.ok(noteStore.getSnapshot().pages.some(p => p.includes('Retro News')))
   web.destroy()
 })
+
+test('Scrapbook stores, pins, filters, and injects clips into host composer', async () => {
+  const { createScrapbookStore, renderScrapbookApp } = await import('../src/apps/scrapbook.js')
+  const win = makeDom()
+  win.document.title = 'Docs Page'
+  const bridge = createHostBridge(win)
+  const store = createScrapbookStore(win)
+  const added = store.add({ title: 'SQL Tip', body: 'SELECT 1;', kind: 'code' })
+  assert.ok(added.id)
+  store.togglePin(added.id)
+  assert.equal(store.getSnapshot().items[0].id, added.id)
+
+  const app = renderScrapbookApp(win.document, { win, bridge, scrapbookStore: store })
+  app.element.querySelector('[data-act="grab-link"]').click()
+  assert.ok(store.getSnapshot().items.some(i => i.kind === 'link' && i.title === 'Docs Page'))
+
+  const fillBtn = app.element.querySelector(`[data-item-act="fill"][data-id="${added.id}"]`)
+  fillBtn.click()
+  assert.equal(bridge.getHostDraft(), 'SELECT 1;')
+
+  app.destroy()
+  store.destroy()
+})
+
+test('Calculator supports decimal math, Hex/Bin programmer radix conversion, and zero-division guard', async () => {
+  const { createCalculatorEngine } = await import('../src/apps/calculator.js')
+  const calc = createCalculatorEngine()
+  calc.inputDigit('1')
+  calc.inputDigit('2')
+  calc.inputOp('+')
+  calc.inputDigit('8')
+  calc.evaluate()
+  assert.equal(calc.getSnapshot().display, '20')
+  assert.equal(calc.getSnapshot().hex, '14')
+  assert.equal(calc.getSnapshot().bin, '10100')
+
+  calc.setBase(16)
+  calc.clear()
+  calc.inputDigit('F')
+  calc.inputDigit('F')
+  calc.inputOp('+')
+  calc.inputDigit('1')
+  calc.evaluate()
+  assert.equal(calc.getSnapshot().display, '100')
+  assert.equal(calc.getSnapshot().dec, '256')
+
+  calc.setBase(10)
+  calc.inputOp('/')
+  calc.inputDigit('0')
+  calc.evaluate()
+  assert.equal(calc.getSnapshot().display, 'ERR')
+})

@@ -16,7 +16,7 @@ const HISTORY_KEY = 'terminal.history.v1'
 const ALIAS_KEY = 'terminal.aliases.v1'
 const MAX_TERM_HISTORY = 80
 const HOME_DIR = '/home/mac'
-const APP_NAMES = ['mini-dsh', 'innerlife', 'macweb', 'settings', 'terminal', 'notepad', 'floppy', 'alarm', 'macpaint', 'minesweeper']
+const APP_NAMES = ['mini-dsh', 'innerlife', 'macweb', 'settings', 'terminal', 'notepad', 'scrapbook', 'floppy', 'alarm', 'macpaint', 'minesweeper', 'calculator']
 
 export const COMMANDS = [
   'help', 'clear', 'pwd', 'cd', 'ls', 'cat', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'tree', 'find',
@@ -250,7 +250,7 @@ export function createTerminalEngine({ win, bridge, noteStore, alarmStore, inner
     if (cmd === 'uname') {
       return {
         output: args.includes('-a')
-          ? 'System84 hello84 0.3.3 #1984 m68k Macintosh-128K'
+          ? 'System84 hello84 0.4.0 #1984 m68k Macintosh-128K'
           : 'System84',
         exitCode: 0,
       }
@@ -343,7 +343,7 @@ export function createTerminalEngine({ win, bridge, noteStore, alarmStore, inner
       const info = [
         `mac@hello84`,
         `----------------`,
-        `OS     : System '84 (v0.3.3)`,
+        `OS     : System '84 (v0.4.0)`,
         `Shell  : h84sh 2.0`,
         `CWD    : ${formatPromptPath(cwd, HOME_DIR)}`,
         `Host   : ${snap.workspaceName || 'Chrome'} (${snap.status})`,
@@ -803,10 +803,12 @@ export function createTerminalEngine({ win, bridge, noteStore, alarmStore, inner
         settings: 'settings', config: 'settings', control: 'settings',
         il: 'innerlife',
         note: 'notepad', notes: 'notepad',
+        scrap: 'scrapbook', sb: 'scrapbook', clips: 'scrapbook',
         disk: 'floppy',
         clock: 'alarm',
         paint: 'macpaint', pixelpaint: 'macpaint',
         mines: 'minesweeper', mine: 'minesweeper',
+        calc: 'calculator',
         term: 'terminal',
       }
       const id = alias[arg.toLowerCase()] || arg.toLowerCase()
