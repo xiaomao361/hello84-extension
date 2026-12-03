@@ -31,7 +31,9 @@ export function createChromeStorageBackend(win, storageArea, onChangedEvent) {
       try { serialized = JSON.stringify(cloned) } catch {}
       pendingWrites.set(fullKey, serialized)
       if (storageArea?.set) {
-        Promise.resolve(storageArea.set({ [fullKey]: cloned })).catch(() => {})
+        try {
+          Promise.resolve(storageArea.set({ [fullKey]: cloned })).catch(() => {})
+        } catch {}
       }
       return true
     },
@@ -39,7 +41,9 @@ export function createChromeStorageBackend(win, storageArea, onChangedEvent) {
       cache.delete(fullKey)
       pendingWrites.set(fullKey, '__REMOVED__')
       if (storageArea?.remove) {
-        Promise.resolve(storageArea.remove(fullKey)).catch(() => {})
+        try {
+          Promise.resolve(storageArea.remove(fullKey)).catch(() => {})
+        } catch {}
       }
       return true
     },

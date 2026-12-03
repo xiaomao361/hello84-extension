@@ -100,6 +100,7 @@ function defaultModelConfig() {
 function defaultState() {
   return {
     enabled: true,
+    allowBackgroundModel: false,
     dnd: false,
     intervalMinutes: 6,
     cooldownMinutes: 8,
@@ -236,6 +237,7 @@ export function createInnerLifeEngine(win, bridge, { noteStore, onProactiveShare
     return {
       ...base,
       ...raw,
+      allowBackgroundModel: Boolean(raw.allowBackgroundModel),
       modelConfig: { ...base.modelConfig, ...(raw.modelConfig || {}) },
       inbox: Array.isArray(raw.inbox) ? raw.inbox.slice(-MAX_INBOX) : [],
       candidates: Array.isArray(raw.candidates)
@@ -295,6 +297,7 @@ export function createInnerLifeEngine(win, bridge, { noteStore, onProactiveShare
     const pending = state.candidates.filter(c => c.status === 'pending').sort((a, b) => b.createdAt - a.createdAt)
     return {
       enabled: state.enabled,
+      allowBackgroundModel: Boolean(state.allowBackgroundModel),
       dnd: Boolean(state.dnd),
       busy,
       hasApiKey: hasApiKey(),
@@ -388,7 +391,8 @@ export function createInnerLifeEngine(win, bridge, { noteStore, onProactiveShare
 
     try {
       const cfg = getEffectiveConfig()
-      const useModel = Boolean(cfg.apiKey?.trim()) && (state.inbox.length > 0 || manual)
+      const canUseModel = manual || (Boolean(state.allowBackgroundModel) && !state.dnd)
+      const useModel = Boolean(cfg.apiKey?.trim()) && canUseModel && (state.inbox.length > 0 || manual)
       let rawText = ''
       let generationSource = 'heuristic'
       let sourceKind = state.inbox.at(-1)?.source || 'explore'
@@ -502,6 +506,7 @@ export function createInnerLifeEngine(win, bridge, { noteStore, onProactiveShare
 
   function setConfig(patch) {
     if ('enabled' in patch) state.enabled = Boolean(patch.enabled)
+    if ('allowBackgroundModel' in patch) state.allowBackgroundModel = Boolean(patch.allowBackgroundModel)
     if ('dnd' in patch) state.dnd = Boolean(patch.dnd)
     if ('persona' in patch && (PERSONA_PROMPTS.zh[patch.persona] || PERSONA_PROMPTS.en[patch.persona])) {
       state.persona = patch.persona

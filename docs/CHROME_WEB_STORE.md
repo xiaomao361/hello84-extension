@@ -6,7 +6,7 @@
 npm run zip:ext
 ```
 
-生成的上传包位于 `dist/hello84-extension-v0.3.1.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
+生成的上传包位于 `dist/hello84-extension-v0.3.3.zip`（`manifest.json` 已在压缩包根目录，且已排除 `.DS_Store`）。
 
 ---
 
@@ -42,8 +42,13 @@ npm run zip:ext
 ### Are you using remote code?
 - Select: **No, I am not using remote code.** (All JS/CSS/icons/audio synthesis are bundled locally via `esbuild`; zero external scripts or `eval`.)
 
-### Data Usage Disclosures
-- We do **not** collect or sell any user data to developer servers.
+### Data Usage Disclosures（与 CWS Privacy 表单保持一致）
+- **Developer Collection:** We do **not** collect, log, transmit, or sell any user data to developer-owned servers.
+- **Website Content (User-Configured BYOK AI Requests Only):**
+  - By default (Zero-Key mode and when `Allow background AI calls` is unchecked), **no** webpage content, drafts, or notes leave the browser.
+  - When the user enters their own AI API key and explicitly triggers Chat, context-menu actions (Ask / Translate / Summarize), or manual InnerLife "Think Now", the relevant prompt/selected text is sent directly from the extension service worker to the user's configured AI provider endpoint.
+  - Background InnerLife AI calls are **opt-in and off by default**. Only if the user explicitly enables `Allow background AI calls` (and DND is off) may background ticks send short excerpts of recent conversation turns, paused unsent input drafts, or Note Pad excerpts directly to the user's configured AI provider.
+  - In the Chrome Web Store Privacy Dashboard, disclose **Website content** as user-initiated/opt-in direct transmission to user-configured third-party AI endpoints (not sold, not used for ads/creditworthiness, strictly limited to the user-facing AI companion feature).
 - **Homepage URL:** `https://github.com/xiaomao361/hello84-extension`
 - **Support URL:** `https://github.com/xiaomao361/hello84-extension/issues`
 - **Privacy Policy URL:** `https://github.com/xiaomao361/hello84-extension/blob/main/PRIVACY.md`

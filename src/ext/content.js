@@ -72,7 +72,9 @@ async function bootstrap() {
     unsubBadge = bridge.onTransition((prev, next) => {
       const wasActive = ['thinking', 'working', 'tool', 'busy'].includes(prev)
       if (wasActive && next === 'idle' && document.hidden) {
-        chrome.runtime.sendMessage({ type: 'hello84:task-done' }).catch?.(() => {})
+        try {
+          Promise.resolve(chrome.runtime.sendMessage({ type: 'hello84:task-done' })).catch(() => {})
+        } catch {}
       }
     })
 
@@ -108,7 +110,9 @@ async function bootstrap() {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      chrome.runtime.sendMessage({ type: 'hello84:task-clear' }).catch?.(() => {})
+      try {
+        Promise.resolve(chrome.runtime.sendMessage({ type: 'hello84:task-clear' })).catch(() => {})
+      } catch {}
     }
   })
 

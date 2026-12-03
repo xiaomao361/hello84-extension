@@ -228,8 +228,9 @@ test('InnerLife honors [NO_SHARE], dedup similarity, and model-backed proactive 
   assert.equal(shared.length, 1)
   assert.equal(il.getSnapshot().pending.length, 1)
 
-  // Duplicate suppression on non-manual tick
-  il.setConfig({ cooldownMinutes: 0 })
+  // Duplicate suppression on non-manual tick (requires opt-in allowBackgroundModel)
+  assert.equal(il.getSnapshot().allowBackgroundModel, false)
+  il.setConfig({ cooldownMinutes: 0, allowBackgroundModel: true })
   il.pushInbox('afterthought', '再次确认参数校验')
   const r3 = await il.tick({ manual: false })
   assert.equal(r3.outcome, 'dedup')
@@ -395,6 +396,77 @@ test('InnerLife respects DND mode and reacts immediately when Sidecar API key is
   il.destroy()
 })
 
+test('InnerLife keeps background model calls off by default and blocks them in DND mode', async () => {
+  async function runScenario({ persistedState, configPatch, source, text }) {
+    const win = makeDom()
+    if (persistedState) {
+      win.localStorage.setItem('dsh-hello84.innerlife.v1', JSON.stringify(persistedState))
+    }
+    win.localStorage.setItem('dsh-hello84.minidsh.config.v1', JSON.stringify({
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-bg-guard-test',
+      model: 'deepseek-flash',
+    }))
+
+    const bridge = createHostBridge(win, { initialState: { status: 'idle', sessionTitle: 'Privacy Guard' } })
+    const popped = []
+    let fetchCalls = 0
+    const fakeFetch = async () => {
+      fetchCalls++
+      return {
+        ok: true,
+        async json() { return { choices: [{ message: { content: 'AI background insight #' + fetchCalls } }] } },
+      }
+    }
+
+    const il = createInnerLifeEngine(win, bridge, {
+      onProactiveShare: item => popped.push(item),
+      fetchImpl: fakeFetch,
+    })
+    try {
+      if (configPatch) il.setConfig(configPatch)
+      il.pushInbox(source, text)
+      const res = await il.tick({ manual: false })
+      return { snap: il.getSnapshot(), res, fetchCalls, poppedCount: popped.length }
+    } finally {
+      il.destroy()
+    }
+  }
+
+  // 1. Default off even with Sidecar API key & legacy persisted state
+  const s1 = await runScenario({
+    persistedState: { enabled: true, dnd: false },
+    source: 'draft',
+    text: '这是一段还没发出去的草稿内容，绝对不应该在默认情况下被发往外部模型',
+  })
+  assert.equal(s1.snap.allowBackgroundModel, false)
+  assert.equal(s1.res.outcome, 'shared')
+  assert.equal(s1.res.candidate.generationSource, 'heuristic')
+  assert.equal(s1.fetchCalls, 0)
+
+  // 2. Opt-in enables background model calls when DND is off
+  const s2 = await runScenario({
+    configPatch: { allowBackgroundModel: true, dnd: false },
+    source: 'note',
+    text: '便签内容：准备整理 Chrome 商店隐私表单',
+  })
+  assert.equal(s2.res.outcome, 'shared')
+  assert.equal(s2.res.candidate.generationSource, 'model')
+  assert.equal(s2.fetchCalls, 1)
+  assert.equal(s2.poppedCount, 1)
+
+  // 3. DND blocks both popup bubbles and background model requests even when allowBackgroundModel is true
+  const s3 = await runScenario({
+    configPatch: { allowBackgroundModel: true, dnd: true },
+    source: 'error',
+    text: '构建失败：权限校验异常',
+  })
+  assert.equal(s3.res.outcome, 'shared')
+  assert.equal(s3.res.candidate.generationSource, 'heuristic')
+  assert.equal(s3.fetchCalls, 0)
+  assert.equal(s3.poppedCount, 0)
+})
+
 test('Terminal Tab completion and Desktop hotkeys / WindowShade / context menu work cleanly', () => {
   assert.equal(completeCommand('st').next, 'status ')
   assert.equal(completeCommand('mode gr').next, 'mode green ')
@@ -426,4 +498,74 @@ test('Terminal Tab completion and Desktop hotkeys / WindowShade / context menu w
   assert.equal(widget.shadow.querySelector('.h84-ctx-menu').hidden, false)
 
   widget.destroy()
+})
+
+test('Terminal 2.0 supports VFS, virtual mounts (/notes, /page), pipes, redirects, and dev tools', async () => {
+  const win = makeDom()
+  win.document.title = 'Retro Workbench'
+  win.document.body.innerHTML = '<main><p>Hello 1984 API Reference</p><p>Second line about CRT</p></main>'
+  const bridge = createHostBridge(win, { initialState: { status: 'idle', sessionId: 's1', sessionTitle: 'Shell Lab' } })
+  const noteStore = createNotePadStore(win)
+  const alarmStore = createAlarmStore(win, bridge)
+  const fakeFetch = async url => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    async text() { return JSON.stringify({ ok: true, meta: { url, ver: 84 } }) },
+  })
+  const term = createTerminalEngine({ win, bridge, noteStore, alarmStore, fetchImpl: fakeFetch })
+
+  try {
+    // 1. VFS navigation, chaining, redirects, cp/mv/rm
+    assert.equal((await term.execute('pwd')).output, '/home/mac')
+    await term.execute('mkdir -p work/sub && cd work/sub && echo "alpha" > a.txt && echo "beta" >> a.txt')
+    assert.equal((await term.execute('pwd')).output, '/home/mac/work/sub')
+    assert.equal((await term.execute('cat a.txt')).output, 'alpha\nbeta')
+    await term.execute('cp a.txt b.txt && mv b.txt c.txt')
+    assert.equal((await term.execute('cat c.txt | wc -l')).output, '2')
+    await term.execute('rm a.txt')
+    assert.match((await term.execute('ls')).output, /c\.txt/)
+
+    // 2. Virtual mounts: /notes read-write & /page read-only
+    await term.execute('echo "synced from shell" > /notes/p1.txt')
+    assert.equal(noteStore.getSnapshot().pages[0], 'synced from shell')
+    assert.equal((await term.execute('cat /notes/p1.txt')).output, 'synced from shell')
+    assert.equal((await term.execute('cat /page/title')).output, 'Retro Workbench')
+    assert.match((await term.execute('cat /page/text | grep -i "api"')).output, /Hello 1984 API Reference/)
+
+    // 3. Pipes, env vars, sort/uniq
+    await term.execute('export GREET=hello84')
+    assert.equal((await term.execute('echo "$GREET"')).output, 'hello84')
+    assert.equal((await term.execute('echo "b\na\nb\na" | sort | uniq')).output, 'a\nb')
+
+    // 4. Dev utilities: calc, base64, json, uuid, ts, hash, curl
+    assert.match((await term.execute('calc (128 + 64) * 2')).output, /^384\b/)
+    assert.equal((await term.execute('echo "Hello 84" | base64 | base64 -d')).output, 'Hello 84')
+    assert.equal((await term.execute('curl https://api.example.com/info | json .meta.ver')).output, '84')
+    assert.match((await term.execute('uuid')).output, /^[0-9a-f-]{36}$/i)
+    assert.match((await term.execute('ts 0')).output, /1970-01-01T00:00:00\.000Z/)
+    assert.equal((await term.execute('echo -n "abc" | hash')).output.length, 64)
+
+    // 5. VFS path Tab completion (local files, mounts, and after pipes)
+    assert.equal(term.complete('cat /notes/p1').next, 'cat /notes/p1.txt ')
+    assert.equal(term.complete('cat c').next, 'cat c.txt ')
+    assert.equal(term.complete('cat c.txt | gr').next, 'cat c.txt | grep ')
+
+    // 6. Persistent alias/unalias, built-in vim/nano editor trigger, and matrix easter egg
+    await term.execute("alias sum='calc 40 + 44'")
+    const term2 = createTerminalEngine({ win, bridge, noteStore, alarmStore, fetchImpl: fakeFetch })
+    assert.match((await term2.execute('sum')).output, /^84\b/)
+    await term2.execute('unalias sum')
+    assert.equal((await term2.execute('sum')).exitCode, 127)
+
+    const vimRes = await term.execute('vim /notes/p1.txt')
+    assert.equal(vimRes.editor.mode, 'vim')
+    assert.equal(vimRes.editor.path, '/notes/p1.txt')
+    assert.equal(vimRes.editor.content, 'synced from shell')
+    const nanoRes = await term.execute('nano c.txt')
+    assert.equal(nanoRes.editor.mode, 'nano')
+    assert.equal((await term.execute('matrix')).matrix, true)
+  } finally {
+    alarmStore.destroy()
+  }
 })

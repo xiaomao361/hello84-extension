@@ -257,7 +257,7 @@ export function mountHello84(win, bridge, cssText, options = {}) {
 
   function showAlertBanner(message, kind = 'waiting') {
     const isError = kind === 'error'
-    alertIconEl.replaceChildren(pixelIcon(doc, isError ? 'sadMac' : 'happyMac', 30))
+    alertIconEl.replaceChildren(pixelIcon(doc, isError ? 'sadMac' : 'happyMac', 36))
     alertTitleEl.textContent = isError ? tr('alertError') : tr('alertHappy')
     alertMsgEl.textContent = message
     alertEl.hidden = false
@@ -436,16 +436,16 @@ export function mountHello84(win, bridge, cssText, options = {}) {
     if (status === 'idle') {
       const scene = IDLE_SCENES[idleSceneIndex]
       if (scene === 'coffee') {
-        miniGlyphEl.replaceChildren(pixelIcon(doc, 'coffee', 22))
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'coffee', 28))
         miniTextEl.textContent = 'COFFEE'
       } else if (scene === 'nap') {
-        miniGlyphEl.replaceChildren(pixelIcon(doc, 'zzz', 22))
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'zzz', 28))
         miniTextEl.textContent = 'ZZZ…'
       } else if (scene === 'toaster') {
-        miniGlyphEl.replaceChildren(pixelIcon(doc, 'toaster', 22))
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'toaster', 28))
         miniTextEl.textContent = 'TOAST'
       } else if (scene === 'stars') {
-        miniGlyphEl.replaceChildren(pixelIcon(doc, 'stars', 22))
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'stars', 28))
         miniTextEl.textContent = '1984'
       } else if (scene === 'clock') {
         miniGlyphEl.replaceChildren()
@@ -455,7 +455,7 @@ export function mountHello84(win, bridge, cssText, options = {}) {
         miniGlyphEl.append(clk)
         miniTextEl.textContent = 'READY'
       } else {
-        miniGlyphEl.replaceChildren(pixelIcon(doc, 'happyMac', 22))
+        miniGlyphEl.replaceChildren(pixelIcon(doc, 'happyMac', 28))
         miniTextEl.textContent = 'IDLE'
       }
     } else if (status === 'working') {
@@ -466,7 +466,7 @@ export function mountHello84(win, bridge, cssText, options = {}) {
       miniGlyphEl.append(bars)
       miniTextEl.textContent = 'WRITE'
     } else {
-      miniGlyphEl.replaceChildren(pixelIcon(doc, meta.icon, 22))
+      miniGlyphEl.replaceChildren(pixelIcon(doc, meta.icon, 28))
       miniTextEl.textContent = meta.label
     }
   }
@@ -640,7 +640,7 @@ export function mountHello84(win, bridge, cssText, options = {}) {
     btn.dataset.openApp = app.id
     const glyph = doc.createElement('span')
     glyph.className = 'h84-desk-glyph'
-    glyph.append(pixelIcon(doc, app.icon, 20))
+    glyph.append(pixelIcon(doc, app.icon, 32))
     const label = doc.createElement('span')
     label.className = 'h84-desk-label'
     label.textContent = app.title
